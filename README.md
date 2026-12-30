@@ -46,6 +46,7 @@ The default is `gpt-6-luna`, OpenAI's efficient model for focused, high-volume t
 
 - `src/main.py` — first API call
 - `src/tools_demo.py` — separate function-calling demo with a calculator and UTC clock
+- `src/calorie_estimator.py` — separate image upload demo that estimates calories for visible food
 - `requirements.txt` — Python dependencies
 - `.gitignore` — ignores local environments and secrets
 
@@ -59,7 +60,18 @@ python .\src\tools_demo.py
 
 The model can choose the calculator or UTC clock. The application validates the tool name and arguments, runs the local function, and returns its result to the model. `src/main.py` remains the basic first-call example.
 
+## Food photo calorie estimate
+
+Run this standalone local website with:
+
+```powershell
+python .\src\calorie_estimator.py
+```
+
+Open `http://127.0.0.1:8001`, choose a JPEG, PNG, WEBP, or GIF photo, and select **Estimate calories**. The app returns an approximate calorie total, a range, and visible food items. Non-food images get the invalid photo message. The image is sent to the OpenAI API for analysis and is not saved by this app.
+
 ## Next step
 
 After verifying the first call, we will add conversation state, then RAG, then input, retrieval, and output guardrails.
+
 
