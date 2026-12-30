@@ -25,11 +25,16 @@ From this folder:
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:OPENAI_API_KEY = "paste-your-api-key-here"
 python .\src\main.py
 ```
 
-The key is read from the environment and is not written to source files. The environment assignment lasts only for the current PowerShell session.
+Create a `.env` file in the project root with your key:
+
+```text
+OPENAI_API_KEY=your-api-key
+```
+
+The app loads the key from `.env`. That file is ignored by Git; never commit or share it.
 
 To ask a question, type it at the `You:` prompt. To choose a different model, set `OPENAI_MODEL` before launching.
 
@@ -40,7 +45,7 @@ The default is `gpt-6-luna`, OpenAI's efficient model for focused, high-volume t
 ## Project files
 
 - `src/main.py` — first API call
-- `requirements.txt` — Python dependency
+- `requirements.txt` — Python dependencies
 - `.gitignore` — ignores local environments and secrets
 
 ## Next step
