@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Streaming chat · AI Guardrails</title>
+  <style>
+    :root {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17231d;
+      background: #f4f7f3;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --green: #176b4a;
+      --green-dark: #10553a;
+      --line: #dce5dd;
+      --muted: #68766d;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    .shell { width: min(100% - 32px, 900px); margin: 0 auto; padding: 26px 0 32px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; color: white; background: var(--green); font-size: 21px; font-weight: 700; }
+    h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .eyebrow { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .model-pill { border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px; color: #486355; background: #fff; font-size: 12px; white-space: nowrap; }
+    .workspace { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 14px 44px #203a2b0d; }
+    .intro { padding: 20px 24px 17px; border-bottom: 1px solid #edf1ed; }
+    .intro h2 { margin: 0 0 5px; font-size: 16px; }
+    .intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    #messages { min-height: 330px; max-height: min(56vh, 620px); overflow-y: auto; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; scroll-behavior: smooth; }
+    .empty { margin: auto; max-width: 460px; text-align: center; color: var(--muted); }
+    .empty-icon { width: 48px; height: 48px; display: grid; place-items: center; margin: 0 auto 12px; border-radius: 16px; color: var(--green); background: #eaf4ed; font-size: 23px; }
+    .empty strong { display: block; margin-bottom: 6px; color: #2b3b31; font-size: 14px; }
+    .empty span { font-size: 13px; line-height: 1.5; }
+    .message { display: flex; align-items: flex-start; gap: 10px; max-width: 88%; }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .avatar { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; color: var(--green); background: #eaf4ed; font-size: 12px; font-weight: 700; }
+    .user .avatar { color: #3e4a43; background: #edf0ed; }
+    .bubble-wrap { min-width: 0; }
+    .speaker { margin: 1px 0 5px; color: var(--muted); font-size: 11px; }
+    .user .speaker { text-align: right; }
+    .bubble { padding: 11px 14px; border: 1px solid #e6ece7; border-radius: 4px 14px 14px 14px; background: #f8faf8; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .user .bubble { border-color: #d5eadb; border-radius: 14px 4px 14px 14px; background: #eff8f1; }
+    .bubble.error { border-color: #f0c9c4; color: #8c3027; background: #fff7f5; }
+    .cursor { display: inline-block; width: 7px; height: 15px; margin-left: 2px; vertical-align: -2px; border-radius: 2px; background: var(--green); animation: blink 1s steps(2, start) infinite; }
+    @keyframes blink { to { visibility: hidden; } }
+    .compose { padding: 16px 20px 19px; border-top: 1px solid #edf1ed; background: #fcfdfc; }
+    .input-box { display: flex; align-items: flex-end; gap: 10px; padding: 8px; border: 1px solid #cfdcd1; border-radius: 15px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+    .input-box:focus-within { border-color: #62a47d; box-shadow: 0 0 0 3px #176b4a14; }
+    textarea { flex: 1; min-height: 44px; max-height: 150px; resize: vertical; padding: 11px 9px; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; font-size: 14px; line-height: 1.4; }
+    textarea::placeholder { color: #98a49b; }
+    button { min-width: 90px; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 11px; color: #fff; background: var(--green); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: background .15s, transform .15s; }
+    button:hover:not(:disabled) { background: var(--green-dark); transform: translateY(-1px); }
+    button:disabled { opacity: .55; cursor: wait; }
+    button svg { width: 15px; height: 15px; }
+    .compose-foot { display: flex; justify-content: space-between; gap: 12px; padding: 9px 4px 0; color: var(--muted); font-size: 11px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #58a778; }
+    .status.busy .status-dot { background: #d59638; animation: pulse 1s ease-in-out infinite alternate; }
+    @keyframes pulse { to { opacity: .35; } }
+    footer { padding: 14px 2px 0; color: #859188; font-size: 11px; line-height: 1.5; }
+    @media (max-width: 600px) {
+      .shell { width: min(100% - 20px, 900px); padding-top: 15px; }
+      header { margin-bottom: 14px; }
+      .model-pill { font-size: 11px; }
+      .intro { padding: 16px 17px 14px; }
+      #messages { min-height: 300px; padding: 18px 15px; }
+      .message { max-width: 96%; }
+      .compose { padding: 12px 12px 15px; }
+      .compose-foot { font-size: 10px; }
+      button { min-width: 76px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">↗</div>
+        <div>
+          <h1>AI Guardrails</h1>
+          <p class="eyebrow">Streaming response demo</p>
+        </div>
+      </div>
+      <span class="model-pill">gpt-6-luna · SSE</span>
+    </header>
+
+    <section class="workspace" aria-label="Streaming chat">
+      <div class="intro">
+        <h2>Ask a question</h2>
+        <p>Text appears as the model sends it, so you can read the answer while it is being generated.</p>
+      </div>
+
+      <div id="messages" aria-live="polite" aria-relevant="additions text">
+        <div class="empty" id="empty-state">
+          <div class="empty-icon" aria-hidden="true">✳</div>
+          <strong>Your conversation starts here</strong>
+          <span>Ask anything to see the response stream in real time.</span>
+        </div>
+      </div>
+
+      <form class="compose" id="chat-form">
+        <div class="input-box">
+          <textarea id="question" rows="1" maxlength="4000" placeholder="Write a message…" aria-label="Your message" required></textarea>
+          <button id="send" type="submit">
+            <span>Send</span>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 10h13M10.5 4.5 16 10l-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="compose-foot">
+          <span class="status" id="status"><span class="status-dot"></span><span id="status-text">Ready</span></span>
+          <span>Enter to send · Shift+Enter for a new line</span>
+        </div>
+      </form>
+    </section>
+    <footer>The API key stays on the local Python server. Streamed text is provisional until the server reports completion.</footer>
+  </main>
+
+  <script>
+    const form = document.querySelector("#chat-form");
+    const textarea = document.querySelector("#question");
+    const sendButton = document.querySelector("#send");
+    const messagesElement = document.querySelector("#messages");
+    const statusElement = document.querySelector("#status");
+    const statusText = document.querySelector("#status-text");
+    const history = [];
+
+    function setBusy(busy, label) {
+      sendButton.disabled = busy;
+      textarea.disabled = busy;
+      statusElement.classList.toggle("busy", busy);
+      statusText.textContent = label;
+    }
+
+    function addMessage(role, text = "") {
+      document.querySelector("#empty-state")?.remove();
+      const isUser = role === "user";
+      const message = document.createElement("article");
+      message.className = `message ${role}`;
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = isUser ? "Y" : "AI";
+      avatar.setAttribute("aria-hidden", "true");
+
+      const wrap = document.createElement("div");
+      wrap.className = "bubble-wrap";
+      const speaker = document.createElement("div");
+      speaker.className = "speaker";
+      speaker.textContent = isUser ? "You" : "Assistant";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      wrap.append(speaker, bubble);
+      message.append(avatar, wrap);
+      messagesElement.append(message);
+      messagesElement.scrollTop = messagesElement.scrollHeight;
+      return bubble;
+    }
+
+    async function readSse(response, bubble) {
+      if (!response.ok) {
+        const problem = await response.json().catch(() => ({}));
+        throw new Error(problem.error || `Request failed with HTTP ${response.status}.`);
+      }
+      if (!response.body) throw new Error("This browser did not provide a response stream.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let completed = false;
+      let hasText = false;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const dataLine = frame.split(/\r?\n/).find(line => line.startsWith("data: "));
+          if (!dataLine) continue;
+          const event = JSON.parse(dataLine.slice(6));
+          if (event.type === "delta") {
+            bubble.textContent += event.text;
+            hasText = true;
+            messagesElement.scrollTop = messagesElement.scrollHeight;
+          } else if (event.type === "done") {
+            completed = true;
+          } else if (event.type === "error") {
+            throw new Error(event.message || "The response stream failed.");
+          }
+        }
+        if (done) break;
+      }
+
+      if (!completed) throw new Error("The stream closed before the response completed.");
+      if (!hasText) bubble.textContent = "(The model returned no text.)";
+      return bubble.textContent;
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const text = textarea.value.trim();
+      if (!text || sendButton.disabled) return;
+
+      addMessage("user", text);
+      const assistantBubble = addMessage("assistant");
+      const assistantCursor = document.createElement("span");
+      assistantCursor.className = "cursor";
+      assistantCursor.setAttribute("aria-hidden", "true");
+      assistantBubble.append(assistantCursor);
+      textarea.value = "";
+      setBusy(true, "Receiving response…");
+      history.push({ role: "user", content: text });
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: history })
+        });
+        const answer = await readSse(response, assistantBubble);
+        history.push({ role: "assistant", content: answer });
+        statusText.textContent = "Complete";
+      } catch (error) {
+        history.pop();
+        assistantBubble.classList.add("error");
+        assistantBubble.textContent = `Unable to finish this response: ${error.message}`;
+        statusText.textContent = "Stream interrupted";
+      } finally {
+        assistantCursor.remove();
+        setBusy(false, statusText.textContent);
+        textarea.focus();
+      }
+    });
+
+    textarea.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  </script>
+</body>
+</html>
+
