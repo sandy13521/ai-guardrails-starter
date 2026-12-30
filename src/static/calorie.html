@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Food photo calorie estimate</title>
+  <style>
+    :root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #20312a; background: #f3f6f1; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 36px 16px; }
+    main { max-width: 720px; margin: 0 auto; }
+    header { margin: 0 0 22px; }
+    .eyebrow { color: #50735e; font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 8px 0; font-size: clamp(28px, 6vw, 42px); letter-spacing: -.04em; }
+    header p, .hint { color: #66766c; line-height: 1.55; }
+    .card { padding: 22px; border: 1px solid #dbe5dc; border-radius: 20px; background: #fff; box-shadow: 0 16px 45px #273c2d0a; }
+    .drop { min-height: 210px; display: grid; place-items: center; padding: 18px; border: 1.5px dashed #a9bbae; border-radius: 14px; background: #fafcf9; text-align: center; cursor: pointer; }
+    .drop:hover, .drop.drag { border-color: #327653; background: #f4faf5; }
+    .drop strong { display: block; margin: 9px 0 4px; }
+    .drop small { color: #718076; }
+    .icon { font-size: 30px; }
+    input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .preview { display: none; max-width: 100%; max-height: 300px; margin: 16px auto 0; border-radius: 12px; object-fit: contain; }
+    .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+    button { padding: 12px 17px; border: 0; border-radius: 10px; color: #fff; background: #206842; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: #155634; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #filename { min-width: 0; overflow: hidden; color: #66766c; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    #status { margin: 16px 0 0; color: #53645a; font-size: 14px; }
+    #result { display: none; margin-top: 18px; padding: 19px; border-radius: 14px; background: #f2f7f2; }
+    #result.invalid { color: #813f32; background: #fff4f0; }
+    .total { margin: 2px 0; font-size: 31px; font-weight: 780; letter-spacing: -.04em; }
+    .range, .confidence { color: #66766c; font-size: 13px; }
+    .items { display: grid; gap: 8px; margin-top: 15px; }
+    .item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #dce6dc; font-size: 14px; }
+    .item small { display: block; margin-top: 3px; color: #718076; }
+    .note { margin: 14px 0 0; color: #596b60; font-size: 13px; line-height: 1.5; }
+    footer { margin: 16px 4px; color: #758178; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 520px) { body { padding-top: 24px; } .card { padding: 15px; } .actions { align-items: stretch; flex-direction: column; } button { width: 100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">AI Guardrails · image demo</div>
+      <h1>What’s on your plate?</h1>
+      <p>Upload a food photo for a visual calorie estimate. The estimate is approximate because a photo can’t show exact ingredients or portion weight.</p>
+    </header>
+    <section class="card">
+      <label class="drop" id="drop" for="photo">
+        <span><span class="icon" aria-hidden="true">▧</span><strong>Choose or drop a food photo</strong><small>JPEG, PNG, WEBP, or GIF · up to 6 MB</small></span>
+      </label>
+      <input id="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+      <img class="preview" id="preview" alt="Selected food photo preview">
+      <div class="actions">
+        <span id="filename">No photo selected</span>
+        <button id="analyze" type="button" disabled>Estimate calories</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="result" aria-live="polite"></section>
+    </section>
+    <footer>Estimates are for learning and general information. They are not a substitute for nutrition labels or professional dietary advice. Your image is sent to the local Python server and then to the OpenAI API for analysis.</footer>
+  </main>
+  <script>
+    const picker = document.querySelector("#photo");
+    const drop = document.querySelector("#drop");
+    const preview = document.querySelector("#preview");
+    const filename = document.querySelector("#filename");
+    const analyze = document.querySelector("#analyze");
+    const status = document.querySelector("#status");
+    const result = document.querySelector("#result");
+    let selectedFile = null;
+    let previewUrl = null;
+
+    function selectFile(file) {
+      if (!file) return;
+      const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+      if (!allowed.includes(file.type) || file.size > 6_000_000) {
+        selectedFile = null;
+        analyze.disabled = true;
+        status.textContent = "Choose a JPEG, PNG, WEBP, or GIF image smaller than 6 MB.";
+        return;
+      }
+      selectedFile = file;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = URL.createObjectURL(file);
+      preview.src = previewUrl;
+      preview.style.display = "block";
+      filename.textContent = file.name;
+      analyze.disabled = false;
+      status.textContent = "Ready to analyze.";
+      result.style.display = "none";
+    }
+
+    picker.addEventListener("change", () => selectFile(picker.files[0]));
+    drop.addEventListener("dragover", event => { event.preventDefault(); drop.classList.add("drag"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("drag"));
+    drop.addEventListener("drop", event => {
+      event.preventDefault();
+      drop.classList.remove("drag");
+      selectFile(event.dataTransfer.files[0]);
+    });
+
+    function fileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read the selected photo."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function showEstimate(data) {
+      result.classList.remove("invalid");
+      if (!data.is_food) {
+        result.classList.add("invalid");
+        result.textContent = "Invalid photo uploaded. Please upload the photo of the food you consumed.";
+        result.style.display = "block";
+        return;
+      }
+      const title = document.createElement("div");
+      title.className = "total";
+      title.textContent = `${data.total_calories.toLocaleString()} kcal estimated`;
+      const range = document.createElement("div");
+      range.className = "range";
+      range.textContent = `Visual estimate range: ${data.calorie_range_low.toLocaleString()}–${data.calorie_range_high.toLocaleString()} kcal`;
+      const confidence = document.createElement("div");
+      confidence.className = "confidence";
+      confidence.textContent = `Confidence: ${data.confidence}`;
+      const items = document.createElement("div");
+      items.className = "items";
+      for (const item of data.items) {
+        const row = document.createElement("div");
+        row.className = "item";
+        const description = document.createElement("span");
+        const name = document.createElement("strong");
+        name.textContent = item.name;
+        const portion = document.createElement("small");
+        portion.textContent = `${item.portion} · about ${item.estimated_grams} g`;
+        description.append(name, portion);
+        const calories = document.createElement("strong");
+        calories.textContent = `${item.estimated_calories.toLocaleString()} kcal`;
+        row.append(description, calories);
+        items.append(row);
+      }
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = data.notes;
+      result.replaceChildren(title, range, confidence, items, note);
+      result.style.display = "block";
+    }
+
+    analyze.addEventListener("click", async () => {
+      if (!selectedFile) return;
+      analyze.disabled = true;
+      status.textContent = "Looking at the photo…";
+      result.style.display = "none";
+      try {
+        const image = await fileAsDataUrl(selectedFile);
+        const response = await fetch("/api/estimate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+        showEstimate(data);
+        status.textContent = "Analysis complete.";
+      } catch (error) {
+        status.textContent = error.message || "Could not analyze this photo.";
+      } finally {
+        analyze.disabled = !selectedFile;
+      }
+    });
+  </script>
+</body>
+</html>
+
