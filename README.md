@@ -45,9 +45,21 @@ The default is `gpt-6-luna`, OpenAI's efficient model for focused, high-volume t
 ## Project files
 
 - `src/main.py` — first API call
+- `src/tools_demo.py` — separate function-calling demo with a calculator and UTC clock
 - `requirements.txt` — Python dependencies
 - `.gitignore` — ignores local environments and secrets
+
+## Tool-calling demo
+
+Run the separate program with:
+
+```powershell
+python .\src\tools_demo.py
+```
+
+The model can choose the calculator or UTC clock. The application validates the tool name and arguments, runs the local function, and returns its result to the model. `src/main.py` remains the basic first-call example.
 
 ## Next step
 
 After verifying the first call, we will add conversation state, then RAG, then input, retrieval, and output guardrails.
+
