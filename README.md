@@ -23,10 +23,10 @@ From this folder:
 
 ```powershell
 py -3 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 $env:OPENAI_API_KEY = "paste-your-api-key-here"
-python .\\src\\main.py
+python .\src\main.py
 ```
 
 The key is read from the environment and is not written to source files. The environment assignment lasts only for the current PowerShell session.
