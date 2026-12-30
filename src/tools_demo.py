@@ -121,11 +121,12 @@ def main() -> None:
         max_output_tokens=300,
         tools=TOOLS,
         tool_choice="auto",
-        parallel_tool_calls=False,
+        parallel_tool_calls=True, #Can LLM make mulitple tools call in the same response? If set to True (multiple tools can be called in the same response), if set to False (only one tool can be called in the same response)
         input=conversation,
     )
 
     for _ in range(MAX_TOOL_ROUNDS):
+        logger.info("response %s", response.output)
         calls = [item for item in response.output if item.type == "function_call"]
         if not calls:
             logger.info("Model returned no further tool calls")
@@ -158,7 +159,7 @@ def main() -> None:
             max_output_tokens=300,
             tools=TOOLS,
             tool_choice="auto",
-            parallel_tool_calls=False,
+            parallel_tool_calls=True,
             input=conversation,
         )
 
@@ -167,5 +168,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 
