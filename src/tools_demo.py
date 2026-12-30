@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 from datetime import datetime, timezone
@@ -10,6 +11,12 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 MODEL = os.getenv("OPENAI_MODEL", "gpt-6-luna")
 MAX_TOOL_ROUNDS = 4
@@ -107,6 +114,7 @@ def main() -> None:
 
     client = OpenAI()
     conversation: list[dict[str, Any]] = [{"role": "user", "content": question}]
+    logger.info("Sending request to %s with %d available tools", MODEL, len(TOOLS))
     response = client.responses.create(
         model=MODEL,
         reasoning={"effort": "none"},
@@ -120,19 +128,22 @@ def main() -> None:
     for _ in range(MAX_TOOL_ROUNDS):
         calls = [item for item in response.output if item.type == "function_call"]
         if not calls:
+            logger.info("Model returned no further tool calls")
             print(f"\nAssistant ({MODEL}): {response.output_text}")
             return
 
         # Preserve the model's function-call item before returning its result.
         conversation.extend(response.output)
         for call in calls:
-            print(f"[tool] Running {call.name}")
+            logger.info("Model requested tool name=%s call_id=%s", call.name, call.call_id)
             try:
                 result = dispatch_tool(call.name, call.arguments)
             except (json.JSONDecodeError, OverflowError, TypeError, ValueError) as error:
                 result = {"error": str(error)}
+                logger.warning("Tool execution failed name=%s error=%s", call.name, error)
+            else:
+                logger.info("Tool execution completed name=%s", call.name)
 
-            print(f"[tool] Result: {json.dumps(result)}")
             conversation.append(
                 {
                     "type": "function_call_output",
@@ -156,4 +167,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
